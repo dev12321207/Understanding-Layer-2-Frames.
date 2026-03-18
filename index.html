@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What is a Layer 2 Frame? | Network Engineering Blog</title>
+    <style>
+        /* CSS Variables for consistent theming */
+        :root {
+            --primary-color: #0f172a;
+            --secondary-color: #3b82f6;
+            --accent-color: #e2e8f0;
+            --text-color: #334155;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            
+            /* Diagram Colors */
+            --box-header: #bfdbfe;
+            --box-payload: #e2e8f0;
+            --box-trailer: #fef08a;
+            --box-vlan: #bbf7d0;
+            --box-preamble: #fbcfe8;
+        }
+
+        /* Base & Reset */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.7;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+        }
+
+        /* Progress Bar */
+        #progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: var(--secondary-color);
+            width: 0%;
+            z-index: 1000;
+            transition: width 0.1s;
+        }
+
+        /* Layout */
+        .page-wrapper {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 40px;
+        }
+
+        .main-content {
+            background: var(--card-bg);
+            padding: 50px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Typography */
+        h1 {
+            font-size: 2.5rem;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            line-height: 1.2;
+        }
+
+        h2 {
+            font-size: 1.8rem;
+            color: var(--primary-color);
+            margin-top: 40px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--accent-color);
+        }
+
+        h3 {
+            font-size: 1.3rem;
+            color: var(--secondary-color);
+            margin-top: 30px;
+            margin-bottom: 15px;
+        }
+
+        p {
+            margin-bottom: 1.2rem;
+            font-size: 1.05rem;
+        }
+
+        strong {
+            color: var(--primary-color);
+        }
+
+        ul {
+            margin-bottom: 1.5rem;
+            padding-left: 20px;
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        code, .mac-address {
+            background-color: #f1f5f9;
+            color: #be123c;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.95em;
+        }
+
+        /* Interactive Diagram Blocks */
+        .frame-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            margin: 30px 0;
+            padding-bottom: 10px;
+        }
+
+        .frame-container {
+            display: flex;
+            min-width: 700px;
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .frame-box {
+            flex: 1;
+            padding: 15px 10px;
+            text-align: center;
+            border-right: 2px solid var(--primary-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .frame-box:last-child {
+            border-right: none;
+        }
+
+        .frame-box span.size {
+            font-size: 0.8em;
+            font-weight: 400;
+            color: #475569;
+            margin-top: 5px;
+        }
+
+        /* Specific Diagram Colors */
+        .bg-header { background: var(--box-header); }
+        .bg-payload { background: var(--box-payload); flex: 2; }
+        .bg-trailer { background: var(--box-trailer); }
+        .bg-vlan { background: var(--box-vlan); }
+        .bg-preamble { background: var(--box-preamble); }
+
+        /* Tables */
+        .styled-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 25px 0;
+            font-size: 1em;
+            border-radius: 8px 8px 0 0;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .styled-table thead tr {
+            background-color: var(--secondary-color);
+            color: #ffffff;
+            text-align: left;
+        }
+
+        .styled-table th, .styled-table td {
+            padding: 12px 15px;
+        }
+
+        .styled-table tbody tr {
+            border-bottom: 1px solid #dddddd;
+        }
+
+        .styled-table tbody tr:nth-of-type(even) {
+            background-color: #f3f4f6;
+        }
+
+        .styled-table tbody tr:last-of-type {
+            border-bottom: 2px solid var(--secondary-color);
+        }
+
+        /* Encapsulation Process Flow */
+        .encap-flow {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 30px 0;
+        }
+
+        .encap-step {
+            background: var(--primary-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            width: 250px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .encap-arrow {
+            font-size: 1.5rem;
+            color: var(--secondary-color);
+            margin: 5px 0;
+        }
+
+        .encap-add {
+            font-size: 0.85em;
+            color: #cbd5e1;
+            display: block;
+            margin-top: 4px;
+            font-weight: 400;
+        }
+
+        /* Sidebar & ToC */
+        .sidebar {
+            position: sticky;
+            top: 40px;
+            align-self: start;
+            background: var(--card-bg);
+            padding: 30px 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .sidebar h4 {
+            font-size: 1.2rem;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+        }
+
+        #toc-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        #toc-list li {
+            margin-bottom: 10px;
+        }
+
+        #toc-list a {
+            text-decoration: none;
+            color: var(--text-color);
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        #toc-list a:hover {
+            color: var(--secondary-color);
+            font-weight: 600;
+        }
+
+        /* Back to top button */
+        #back-to-top {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--secondary-color);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            display: none;
+            z-index: 100;
+            transition: background 0.3s;
+        }
+
+        #back-to-top:hover {
+            background: var(--primary-color);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 992px) {
+            .page-wrapper {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                display: none;
+            }
+            .main-content {
+                padding: 30px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Reading Progress Bar -->
+    <div id="progress-bar"></div>
+
+    <div class="page-wrapper">
+        
+        <!-- Main Article Content -->
+        <article class="main-content">
+            <h1>Understanding Layer 2 Frames</h1>
+            <p>When data moves through a network, each layer of the OSI model adds its own information. At Layer 2 (Data Link Layer), the data unit is called a <strong>Frame</strong>.</p>
+
+            <h2 id="what-is">1. What is a Layer 2 Frame?</h2>
+            <p>A Layer 2 frame contains three main parts:</p>
+
+            <!-- Diagram 1 -->
+            <div class="frame-wrapper">
+                <div class="frame-container">
+                    <div class="frame-box bg-header">Header</div>
+                    <div class="frame-box bg-payload">Payload</div>
+                    <div class="frame-box bg-trailer">Trailer</div>
+                </div>
+            </div>
+
+            <ul>
+                <li><strong>Header:</strong> Contains addressing and control information.</li>
+                <li><strong>Payload:</strong> The actual data coming from Layer 3 (usually an IP packet).</li>
+                <li><strong>Trailer:</strong> Used for error detection (FCS).</li>
+            </ul>
+
+            <h2 id="purpose">2. Purpose of Layer 2 Frame Header</h2>
+            <p>The Layer 2 header helps devices communicate within the same local network (LAN). Its main functions are:</p>
+            <ul>
+                <li>Identify sender and receiver</li>
+                <li>Define protocol type</li>
+                <li>Control frame delivery</li>
+                <li>Enable switching decisions</li>
+                <li>Support VLAN tagging (optional)</li>
+            </ul>
+            <p>Devices like switches read the Layer 2 header to forward frames accurately.</p>
+
+            <h2 id="ethernet-example">3. Example: Ethernet Frame Header</h2>
+            <p>The most common Layer 2 protocol is Ethernet, defined by IEEE 802.3. Below is the full Ethernet frame structure:</p>
+
+            <!-- Diagram 2 -->
+            <div class="frame-wrapper">
+                <div class="frame-container">
+                    <div class="frame-box bg-preamble">Preamble</div>
+                    <div class="frame-box bg-header">Dest MAC</div>
+                    <div class="frame-box bg-header">Source MAC</div>
+                    <div class="frame-box bg-header">Type</div>
+                    <div class="frame-box bg-payload">Data</div>
+                    <div class="frame-box bg-trailer">FCS</div>
+                </div>
+            </div>
+
+            <p>However, the <strong>actual Layer 2 header</strong> mainly contains just 14 bytes:</p>
+
+            <!-- Diagram 3 -->
+            <div class="frame-wrapper">
+                <div class="frame-container">
+                    <div class="frame-box bg-header">
+                        Destination MAC
+                        <span class="size">6 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-header">
+                        Source MAC
+                        <span class="size">6 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-header" style="flex: 0.5;">
+                        Type / Length
+                        <span class="size">2 Bytes</span>
+                    </div>
+                </div>
+            </div>
+            <p><em>Total Header size = 14 Bytes</em></p>
+
+            <h2 id="fields">4. Fields in the Layer 2 Frame Header</h2>
+            <p>Now let's understand each field in detail.</p>
+
+            <h3>4.1 Destination MAC Address</h3>
+            <p><strong>Size:</strong> 6 Bytes (48 bits)</p>
+            <p>This field identifies which device should receive the frame. <em>Example:</em> <span class="mac-address">00:1A:2B:3C:4D:5E</span></p>
+            <p>This is called a MAC address (Media Access Control address). MAC addresses are unique identifiers assigned to network interface cards (NICs).</p>
+            <p><strong>Types of destination addresses:</strong></p>
+            <ul>
+                <li><strong>Unicast:</strong> Sent to one specific device.</li>
+                <li><strong>Broadcast:</strong> <span class="mac-address">FF:FF:FF:FF:FF:FF</span> - Sent to all devices in the network.</li>
+                <li><strong>Multicast:</strong> Sent to a group of devices.</li>
+            </ul>
+            <p>Switches use this field to decide which port to forward the frame to.</p>
+
+            <h3>4.2 Source MAC Address</h3>
+            <p><strong>Size:</strong> 6 Bytes (48 bits)</p>
+            <p>This field identifies the device sending the frame. <em>Example:</em> <span class="mac-address">00:50:56:C0:00:08</span></p>
+            <p><strong>Purpose:</strong></p>
+            <ul>
+                <li>Identifies the sender.</li>
+                <li>Helps switches build the MAC address table.</li>
+                <li>Enables reply communication.</li>
+            </ul>
+            <p><em>Example Scenario:</em> If PC1 sends data to PC2, the Source MAC = PC1, and the Destination MAC = PC2.</p>
+
+            <h3>4.3 Type / Length Field</h3>
+            <p><strong>Size:</strong> 2 Bytes (16 bits)</p>
+            <p>This field tells the receiver what protocol is inside the frame payload. Example protocols inside the payload include IPv4, IPv6, and ARP.</p>
+
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Value (Hex)</th>
+                        <th>Protocol</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>0x0800</code></td>
+                        <td>IPv4</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x86DD</code></td>
+                        <td>IPv6</td>
+                    </tr>
+                    <tr>
+                        <td><code>0x0806</code></td>
+                        <td>ARP</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p><em>Example:</em> If a frame carries an IPv4 packet, the Type = <code>0x0800</code>. So the receiver knows the payload is an IP packet.</p>
+
+            <h2 id="vlan">5. Optional Field: VLAN Tag</h2>
+            <p>In networks using VLANs, an additional field is inserted. This standard is defined by <strong>IEEE 802.1Q</strong>.</p>
+
+            <!-- Diagram 4 -->
+            <div class="frame-wrapper">
+                <div class="frame-container">
+                    <div class="frame-box bg-header">Dest MAC</div>
+                    <div class="frame-box bg-header">Src MAC</div>
+                    <div class="frame-box bg-vlan">
+                        VLAN Tag
+                        <span class="size">4 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-header">Type</div>
+                    <div class="frame-box bg-payload">Data</div>
+                </div>
+            </div>
+
+            <p>The VLAN Tag is 4 bytes long. It contains the <strong>VLAN ID</strong>, which identifies which VLAN the frame belongs to (e.g., VLAN 10, VLAN 20). This allows switches to separate networks logically.</p>
+
+            <h2 id="trailer">6. Frame Trailer (FCS)</h2>
+            <p>Although not part of the header, the trailer is critically important. <strong>FCS</strong> stands for Frame Check Sequence.</p>
+            <p><strong>Size:</strong> 4 Bytes</p>
+            <p><strong>Purpose:</strong> Detect transmission errors using CRC (Cyclic Redundancy Check).</p>
+            <p><strong>Process:</strong></p>
+            <ol>
+                <li>Sender calculates the CRC value and adds it to the frame.</li>
+                <li>Receiver recalculates the CRC upon receipt.</li>
+                <li>If the values differ, the frame is assumed corrupted and is dropped.</li>
+            </ol>
+
+            <h2 id="full-frame">7. Full Ethernet Frame Example</h2>
+            
+            <!-- Diagram 5 -->
+            <div class="frame-wrapper">
+                <div class="frame-container">
+                    <div class="frame-box bg-preamble">
+                        Preamble
+                        <span class="size">8 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-header">
+                        Dest MAC
+                        <span class="size">6 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-header">
+                        Src MAC
+                        <span class="size">6 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-header">
+                        Type
+                        <span class="size">2 Bytes</span>
+                    </div>
+                    <div class="frame-box bg-payload">
+                        Payload
+                        <span class="size">46–1500 B</span>
+                    </div>
+                    <div class="frame-box bg-trailer">
+                        FCS
+                        <span class="size">4 Bytes</span>
+                    </div>
+                </div>
+            </div>
+
+            <ul>
+                <li><strong>Minimum Ethernet frame size:</strong> 64 bytes</li>
+                <li><strong>Maximum Ethernet frame size:</strong> 1518 bytes</li>
+            </ul>
+
+            <h2 id="switches">8. How Switches Use Layer 2 Headers</h2>
+            <p>When a frame reaches a network switch, the switch examines the destination MAC address to make forwarding decisions.</p>
+            <p><strong>Process:</strong></p>
+            <ol>
+                <li>Switch receives the frame.</li>
+                <li>Reads the Destination MAC.</li>
+                <li>Looks in the MAC address table.</li>
+                <li>Forwards the frame to the correct port.</li>
+            </ol>
+            <p><em>Example:</em> <code>PC1 ---- Switch ---- PC2</code><br>If the frame header shows Destination MAC = PC2 and Source MAC = PC1, the switch forwards the frame <em>only</em> to PC2's port.</p>
+
+            <h2 id="encapsulation">9. Layer 2 Encapsulation Process</h2>
+            <p>When data is transmitted down the OSI model, this is what happens:</p>
+
+            <div class="encap-flow">
+                <div class="encap-step">Application Data</div>
+                <div class="encap-arrow">↓</div>
+                <div class="encap-step">
+                    Layer 4 → Segment
+                </div>
+                <div class="encap-arrow">↓</div>
+                <div class="encap-step">
+                    Layer 3 → Packet
+                </div>
+                <div class="encap-arrow">↓</div>
+                <div class="encap-step" style="background: var(--secondary-color);">
+                    Layer 2 → Frame
+                    <span class="encap-add">+ MACs, Type, FCS</span>
+                </div>
+                <div class="encap-arrow">↓</div>
+                <div class="encap-step">
+                    Layer 1 → Bits
+                </div>
+            </div>
+
+            <p>At Layer 2, the device adds the MAC addresses, Type field, and FCS. This process of adding headers and trailers is called <strong>encapsulation</strong>.</p>
+
+            <h2 id="importance">10. Why Layer 2 Headers Are Important</h2>
+            <p>Without Layer 2 headers:</p>
+            <ul>
+                <li>Devices cannot identify who sent the data.</li>
+                <li>Switches cannot forward frames.</li>
+                <li>Local network communication would fail.</li>
+            </ul>
+            <p>Simply put, Layer 2 headers make LAN communication possible.</p>
+
+            <h2 id="conclusion">Conclusion</h2>
+            <p>The Layer 2 Frame Header is a critical part of network communication. It contains the information needed for devices within the same network to communicate efficiently.</p>
+            
+            <p><strong>Main fields include:</strong></p>
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Field</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Destination MAC</strong></td>
+                        <td>Identifies receiver</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Source MAC</strong></td>
+                        <td>Identifies sender</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Type</strong></td>
+                        <td>Identifies payload protocol</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p><strong>Optional fields:</strong></p>
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Field</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>VLAN Tag</strong></td>
+                        <td>Identifies VLAN (Logical network separation)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p>Together with the payload and trailer, the frame ensures reliable data delivery across the local network.</p>
+
+        </article>
+
+        <!-- Sidebar / Table of Contents -->
+        <aside class="sidebar">
+            <h4>Table of Contents</h4>
+            <ul id="toc-list">
+                <!-- JS will populate this -->
+            </ul>
+        </aside>
+
+    </div>
+
+    <!-- Back to Top Button -->
+    <button id="back-to-top" title="Go to top">↑</button>
+
+    <!-- JavaScript for Interactivity -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // 1. Generate Table of Contents dynamically
+            const tocList = document.getElementById('toc-list');
+            const headings = document.querySelectorAll('.main-content h2');
+
+            headings.forEach((heading, index) => {
+                // Ensure heading has an ID
+                if (!heading.id) {
+                    heading.id = 'heading-' + index;
+                }
+                
+                // Create list item and link
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = '#' + heading.id;
+                a.textContent = heading.innerText;
+                
+                li.appendChild(a);
+                tocList.appendChild(li);
+            });
+
+            // 2. Reading Progress Bar
+            const progressBar = document.getElementById('progress-bar');
+            
+            window.addEventListener('scroll', () => {
+                const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+                const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+                const progress = (scrollTop / scrollHeight) * 100;
+                progressBar.style.width = progress + '%';
+            });
+
+            // 3. Back to Top Button
+            const backToTopBtn = document.getElementById('back-to-top');
+            
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 400) {
+                    backToTopBtn.style.display = 'block';
+                } else {
+                    backToTopBtn.style.display = 'none';
+                }
+            });
+
+            backToTopBtn.addEventListener('click', () => {
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
+</body>
+</html>
